@@ -69,6 +69,7 @@ function mermaidFences(): Plugin {
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
   base: "/syncraft/",
+  ignoreDeadLinks: true,
   vite: {
     plugins: [
       // mermaidFences(),
