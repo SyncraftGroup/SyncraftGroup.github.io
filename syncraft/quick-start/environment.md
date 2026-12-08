@@ -2,20 +2,14 @@
 
 ## 系统环境
 
-你的系统需要是类 unix 系统，Linux 和 MacOS 都是可以的。Windows 由于有各种服务和通信的困难，暂不受支持。
+你的系统需要是类 unix 系统，比如 Linux 或 MacOS。
 
 ## 网络环境
 
-除了用于你的 Minecraft 服务器的端口外，你的机器至少要再额外提供一个端口给 syncraft-server。如果你使用内网穿透开服，那么你也额外需要一条隧道，
+除了公网直连，Syncraft 的网络架构也支持使用内网穿透开服。详见示例：[内网穿透开服](../examples/using-frp)。
 
-如果你在同一台机器上注册多个 Minecraft 服务器，每个服务器都需要在各自的 `syncraft.toml` 里配置一个不同的 syncraft 端口。
+Syncraft 的 daemon 为每个注册的 Minecraft 实例开启一个信息端口。默认状态下，信息端口和游戏端口并存，互不干扰。信息端口传递文件、manifest 不需要 Minecraft 实例运行。
 
-另外，如果你使用我们的 mswrapper，你需要禁止它的端口被外部访问。
+也可以开启可选的[单端口网关](../features/minecraft-gateway)：让 Syncraft 的信息端口同时处理 HTTP 请求和访问 Minecraft 实例的 TCP 流量，从而允许只暴露、穿透一个端口。该功能默认关闭。
 
-::: danger
-mswrapper 的端口直接暴露了服务器管理权限，务必保护起来。
-:::
-
-## 游戏实例
-
-syncraft-server 并不劫持 Minecraft 服务器，它的运行与否和服务器的运行与否相互没有关系。但它确实需要一个已经安装好的服务器实例来初始化工作区。如果你的 Minecraft 服务器还没有安装，你完全可以先去启动它的安装再回来看文档。
+在同一台机器上注册多个 Minecraft 实例，需要每个实例在各自的 `syncraft.toml` 里配置一个不同的信息端口。`syncraft.toml` 是每个 Minecraft 实例各自的配置文件，在[下一节](./installation)将会生成它。

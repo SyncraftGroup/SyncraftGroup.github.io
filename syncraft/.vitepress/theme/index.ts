@@ -1,7 +1,9 @@
 import DefaultTheme from 'vitepress/theme'
 import type { Theme } from 'vitepress'
 import Mermaid from './Mermaid.vue'
+import HomeShowcase from './components/HomeShowcase.vue'
 import './mermaid.css'
+import './home.css'
 
 /**
  * The mermaid plugin registers its own fixed-theme component under the
@@ -13,6 +15,7 @@ const theme: Theme = {
   extends: DefaultTheme,
   enhanceApp({ app }) {
     app.component('mermaid', Mermaid)
+    app.component('HomeShowcase', HomeShowcase)
   },
 }
 

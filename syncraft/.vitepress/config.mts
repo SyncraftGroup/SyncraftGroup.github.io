@@ -75,16 +75,16 @@ export default defineConfig({
       mermaidPlugin(),
     ],
   },
-  title: "Syncraft Launcher Docs",
-  description: "The official documents of Syncraft.",
+  title: "Syncraft Docs",
+  description: "Syncraft 官方文档。",
   head: [
     ['link', { rel: 'icon', type: 'image/x-icon', href: '/syncraft/favicon.ico' }]
   ],
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
     nav: [
-      { text: 'Home', link: '/' },
-      { text: 'Docs', link: '/intro/' }
+      { text: '主页', link: '/' },
+      { text: '文档', link: '/intro/philosophy' }
     ],
 
     sidebar: [
@@ -92,38 +92,46 @@ export default defineConfig({
         text: '简介',
         collapsed: false,
         items: [
-          { text: '设计理念', link: '/intro/' },
+          { text: '设计理念', link: '/intro/philosophy' },
           { text: '讲故事', link: '/intro/story' },
-          { text: '技术栈', link: '/intro/tech-stack' },
+          { text: '概览', link: '/intro/overview' },
         ]
       },
       {
         text: '快速开始',
         collapsed: false,
         items: [
-          { text: '概览', link: '/quick-start/' },
+          { text: '词典', link: '/quick-start/definitions' },
           { text: '环境检查', link: '/quick-start/environment' },
           { text: '安装', link: '/quick-start/installation' },
-          { text: '多服务器', link: '/quick-start/multi-server' },
           { text: '配置文件', link: '/quick-start/config-file' },
+          { text: '使用客户端', link: '/quick-start/client' }
         ]
       },
       {
         text: '使用功能',
         collapsed: false,
         items: [
-          { text: '歇一歇', link: '/features/' },
           { text: '文件同步', link: '/features/file-sync' },
-          { text: '同步机制详解', link: '/features/sync-internals' },
           { text: '账号管理', link: '/features/account' },
+          { text: '服务端进程管理', link: '/features/process' },
+          { text: '单端口网关', link: '/features/minecraft-gateway' },
           { text: '指令脚本', link: '/features/scripts' },
+          { text: '客户端主题', link: '/features/theme' },
         ]
       },
       {
         text: '操作示例',
         collapsed: false,
         items: [
-          { text: '自定义邮件模板', link: '/examples/email-template' },
+          { text: '自定义邮件模板', link: '/examples/using-email' },
+        ]
+      },
+      {
+        text: '开发者',
+        collapsed: false,
+        items: [
+          { text: '同步机制详解', link: '/developer/sync-internals' },
         ]
       }
     ],

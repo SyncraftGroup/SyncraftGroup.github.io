@@ -1,0 +1,79 @@
+/*
+ * Home hero tweaks.
+ *
+ * Without a hero image VitePress keeps the heading left aligned. We center the
+ * text-only hero and inline the brand mark as the "S" of the word Syncraft.
+ */
+
+.VPHero:not(.has-image) .container {
+  text-align: center;
+}
+
+.VPHero:not(.has-image) .main {
+  width: 100%;
+  margin: 0 auto;
+}
+
+.VPHero:not(.has-image) .name,
+.VPHero:not(.has-image) .text,
+.VPHero:not(.has-image) .tagline {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.VPHero:not(.has-image) .actions {
+  justify-content: center;
+}
+
+/* Match the wordmark to the inline logo (monochrome ink instead of brand hue). */
+.VPHero:not(.has-image) .name.clip {
+  --vp-home-hero-name-color: var(--vp-c-text-1);
+}
+
+/* Enlarge the wordmark and give it breathing room above the subtitle. */
+.VPHero:not(.has-image) .name {
+  font-size: 40px;
+  line-height: 48px;
+  margin-bottom: 12px;
+}
+
+@media (min-width: 640px) {
+  .VPHero:not(.has-image) .name {
+    font-size: 64px;
+    line-height: 72px;
+    margin-bottom: 16px;
+  }
+}
+
+@media (min-width: 960px) {
+  .VPHero:not(.has-image) .name {
+    font-size: 78px;
+    line-height: 88px;
+    margin-bottom: 20px;
+  }
+}
+
+/* Inline logo used in place of the leading "S" of the hero name. */
+.brand-mark {
+  display: inline-block;
+  height: 0.82em;
+  width: auto;
+  vertical-align: -0.06em;
+  margin-right: 0.04em;
+}
+
+.brand-mark.brand-light {
+  display: inline-block;
+}
+
+.brand-mark.brand-dark {
+  display: none;
+}
+
+html.dark .brand-mark.brand-light {
+  display: none;
+}
+
+html.dark .brand-mark.brand-dark {
+  display: inline-block;
+}

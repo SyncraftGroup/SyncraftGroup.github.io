@@ -1,6 +1,6 @@
 # 同步机制详解
 
-这一页说明 Syncraft **版本管理**和**文件同步**的完整实现：数据来源、使用位置、客户端比对与下载、失败处理等。如果你不想了解复杂实现，[文件同步](./file-sync) 与 [配置文件](../quick-start/config-file) 就足够了。
+这一页说明 Syncraft **版本管理**和**文件同步**的完整实现：数据来源、使用位置、客户端比对与下载、失败处理等。如果你不想了解复杂实现，[文件同步](../features/file-sync) 与 [配置文件](../quick-start/config-file) 就足够了。
 
 > 如果你理解这一节，可能会有助于你的错误排查（我们也无法预知 Syncraft 会出什么乱子）。
 
@@ -89,31 +89,33 @@ forbid = [
 syncraft.toml
    │  Config::load
    ▼
-SyncObject{source,target,mode,is_mod_dir} + forbid[]
+SyncObject{source,target,mode,dir_filters} + forbid[]
    │  paths.resolve()  ← 相对路径一律相对"服务器根目录"，与进程 cwd 无关
    ▼
 文件列表（跳过符号链接）
    │  哈希缓存命中？（path+size+mtime）
    ▼
 FileState(size, blake3)
-   │  is_mod_dir → 按内容哈希查 mod 过滤缓存
+   │  dir_filters.mod_filter → mod-type 本地分析 + 依赖树
    ▼
+[theme].path → theme.json + 静态资源 → 确定性 zip → ThemeInfo{hash,name}
+   │
 files: BTreeMap<客户端路径, SyncFile>
    │
-   ├─ Manifest::content_hash(schema, version, files) → version_hash
+   ├─ Manifest::content_hash(schema, version, files, theme) → version_hash
    ├─ repository.latest_hash()                        → commit
    └─ 写入 syncraft/data/manifests/<version_hash>.json
 ```
 
 - **路径解析**：配置文件的 `[sync]` 中，`source` 相对于服务器根目录；`target` 是客户端路径，保持原样。两者都不允许 `..`和绝对路径（`forbid` 会被校验，非法值只记录警告并忽略）。
 - **哈希缓存**：`syncraft/data/hash_cache.json`，键为绝对路径，值为 `{size, modified_ns, hash}`。只 stat 不读文件，daemon 重启不重新哈希所有文件。
-- **mod 过滤缓存**：`syncraft/data/mod_type_cache.json`，键是 **jar 的 blake3**，值为 `sync` / `ignore` / `unknown`。
+- **mod 分析缓存**：`syncraft/data/mod_type_cache.json`，键是 **jar 的 blake3**，值为本地 `mod-type` 的原始分析结果；依赖树和同步决策每次重建时重新计算。
 
 ### 3.2 快照 {#snapshot}
 
 每次 manifest 重建（启动、配置热加载、`git publish`）会进行以下操作：
 
-1. 生成 `version_hash`；
+1. 生成 `version_hash`（文件列表与主题包哈希共同参与）；
 2. 把完整 manifest 写入 `syncraft/data/manifests/<version_hash>.json`；
 3. 更新 `index.json`（hash / commit / 创建时间 / 文件数），保留数量由 `[server].snapshot_retention` 控制（默认 **32**，`0` 表示不清理）。
 
@@ -131,18 +133,17 @@ snapshot 中只保存 manifest， **不复制具体文件**。要回滚文件内
 sequenceDiagram
     participant Admin as 管理员
     participant Publish as git publish
-    participant Mod as Modrinth
     participant Daemon as daemon
     participant Disk as syncraft/data
 
     Admin->>Publish: 编辑提交信息并确认
     Publish->>Publish: commit（工作区 → HEAD）
-    Publish->>Publish: 扫描 is_mod_dir 下的 jar，计算 blake3
+    Publish->>Publish: 扫描 dir_filters.mod_filter 下的 jar，计算 blake3
     alt 若缓存中没有该内容哈希
-        Publish->>Mod: 查询 client_side
-        Mod-->>Publish: required / optional / unsupported
+        Publish->>Publish: 本地 mod-type 分析（无网络请求）
         Publish->>Disk: 写入 mod_type_cache.json（键=blake3）
     end
+    Publish->>Publish: 依赖树 + 低置信度交互确认，必要时写回 dir_filters
     Publish->>Daemon: IPC update
     Daemon->>Daemon: file_mapping + 快照
     Daemon->>Disk: manifests/<version_hash>.json
@@ -174,7 +175,7 @@ cert = "certs/fullchain.pem"
 key = "certs/privkey.pem"
 ```
 
-配置后服务端直接以 TLS 提供服务（证书/私钥读取失败会拒绝启动）。客户端填写的链接也要改成 `https://`；如果 `yggdrasil.base_url` 仍是默认占位值，会自动按 `https` 生成。如果前面已经有 nginx/Traefik 等反向代理终止 TLS，就不要开启，保持 HTTP 即可。
+配置后服务端直接以 TLS 提供服务（证书/私钥读取失败会拒绝启动）。客户端填写的链接也要改成 `https://`。若未设置 `[network].public_url`，Yggdrasil 地址会回退为按绑定地址与当前生效的 TLS 协议生成。如果前面已经有 nginx/Traefik 等反向代理终止 TLS，就不要开启，保持 HTTP 即可。
 
 **manifest 签名**
 
@@ -197,6 +198,21 @@ sign_manifest = true
 
 获取指纹：服务端启动日志中的 `Manifest signing enabled (ed25519 key fingerprint …)`，或对 `server_key`（hex 公钥）做 blake3 后取前 16 位。
 ::: 
+
+### 3.6 单端口网关（可选） {#minecraft-gateway}
+
+配置 `[network.minecraft]` 后，同一个监听端口先根据首包分流：
+
+```text
+PROXY protocol（可选，来自受信代理）
+        │
+        ▼
+首包判断
+  ├─ 0x16 0x03 / HTTP 方法 → axum
+  └─ MC handshake (packet id 0x00) → 127.0.0.1:25565
+```
+
+Minecraft 流量按 TCP 原样转发，不解析、不解密。入口可以解析并剥掉 PROXY v1/v2，出口再用 PROXY 头交给支持的后端（Paper/Purpur/Velocity），或者不做处理、接受后端只看到 `127.0.0.1`。未配置该表时行为完全不变。详见[单端口网关](./minecraft-gateway)。
 
 ## 4. 客户端
 
@@ -298,7 +314,8 @@ syncraft git publish    # 产生一份新快照
 | 客户端报 hash mismatch | 服务端内容已变但清单未更新 | 同上 |
 | 客户端报 schema 过新 | 服务端协议升级 | 更新客户端 |
 | 服务端启动慢 | 首次为所有文件计算哈希 | 之后会命中 `hash_cache.json` |
-| 某个服务端 mod 出现在客户端 | mod 过滤缓存里是 `unknown`/`sync` | `git publish` 重新分析，或手动改缓存 |
+| 某个服务端 mod 出现在客户端 | `dir_filters` 未设为 `ignore`，或分析结果为同步 | 修改 `dir_filters.ignore` 后执行 `syncraft daemon rebuild <id>` |
+| 某个客户端 mod 未出现在客户端 | 低置信度决策被 withhold，或 `ignore` 命中 | 执行 `syncraft publish` 复核，或在 `dir_filters.preserve` 中显式保留 |
 | 服务端删除的 mod 仍在客户端 | 客户端状态文件被删/不完整 | 重新同步一次即可（状态会重建） |
 | 改了服务器名，客户端重下版本 | 未配置稳定的 `info.id` | 在配置中显式设置 `id` |
 
